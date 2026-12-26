@@ -4,14 +4,16 @@ const sb=cfg.url&&cfg.key&&window.supabase?supabase.createClient(cfg.url,cfg.key
 let user=null,role=null,busy=false,again=false,timer,prompt_=null,status="Por sincronizar";
 const gate=document.createElement("div");gate.id="gate";document.body.appendChild(gate);
 const $=s=>document.querySelector(s);
-const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 9.1</span></div>`;root.classList.add("gate")};
+const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 10</span></div>`;root.classList.add("gate")};
 const open_=()=>{root.classList.remove("gate");gate.innerHTML=""};
 const msg=t=>{const m=$("#gm");if(m)m.textContent=t};
 const btn=(id,t,p="p")=>`<button class="gb ${p}" id="${id}">${t}</button>`;
 const on=(id,f)=>{const e=$("#"+id);if(e)e.onclick=f};
 
+const eye=()=>on("eye_",()=>{const i=$("#gp"),show=i.type=="password";i.type=show?"text":"password";$("#eye_").textContent=show?"Ocultar palavra-passe":"Mostrar palavra-passe"});
 function login(signup){
-box(`<h1>BGI Serviços</h1><p>${signup?"Criar conta":"Entrar"}</p><input id="ge" type="email" placeholder="E-mail" autocomplete="email"><input id="gp" type="password" placeholder="Palavra-passe (mínimo 8)" autocomplete="${signup?"new":"current"}-password">${btn("go_",signup?"Criar conta":"Entrar")}${btn("sw_",signup?"Já tenho conta":"Criar conta","")}${signup?"":btn("rs_","Esqueci a palavra-passe","")}<p id="gm"></p>`);
+box(`<h1>BGI Serviços</h1><p>${signup?"Criar conta":"Entrar"}</p><input id="ge" type="email" placeholder="E-mail" autocomplete="email"><input id="gp" type="password" placeholder="Palavra-passe (mínimo 8)" autocomplete="${signup?"new":"current"}-password">${btn("eye_","Mostrar palavra-passe","")}${btn("go_",signup?"Criar conta":"Entrar")}${btn("gg_","Continuar com Google","")}${btn("sw_",signup?"Já tenho conta":"Criar conta","")}${signup?"":btn("rs_","Esqueci a palavra-passe","")}<p id="gm"></p>`);
+eye();on("gg_",async()=>{msg("A abrir o Google...");const{error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(error)msg("Não foi possível abrir o Google: "+error.message)});
 on("sw_",()=>login(!signup));
 on("go_",async()=>{const email=$("#ge").value.trim(),password=$("#gp").value;if(!email||password.length<8)return msg("Escreva o e-mail e pelo menos 8 caracteres.");msg("Aguarde...");
 const r=signup?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password});
@@ -19,8 +21,8 @@ if(r.error)return msg(signup?"Não foi possível criar a conta: "+r.error.messag
 if(signup&&!r.data.session)return msg("Enviámos um e-mail. Confirme e depois entre.");start()});
 on("rs_",async()=>{const e=$("#ge").value.trim();if(!e)return msg("Escreva o e-mail primeiro.");await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});msg("Se a conta existir, receberá um e-mail.")});
 }
-function newPassword(){box(`<h1>Nova palavra-passe</h1><input id="gp" type="password" placeholder="Mínimo 8">${btn("ok_","Guardar")}<p id="gm"></p>`);
-on("ok_",async()=>{const password=$("#gp").value;if(password.length<8)return msg("Mínimo 8 caracteres.");const{error}=await sb.auth.updateUser({password});error?msg(error.message):start()})}
+function newPassword(){box(`<h1>Nova palavra-passe</h1><input id="gp" type="password" placeholder="Mínimo 8">${btn("eye_","Mostrar palavra-passe","")}${btn("ok_","Guardar")}<p id="gm"></p>`);
+eye();on("ok_",async()=>{const password=$("#gp").value;if(password.length<8)return msg("Mínimo 8 caracteres.");const{error}=await sb.auth.updateUser({password});error?msg(error.message):start()})}
 
 async function logout(){
 if(role!="cliente"){await sync();if(status!="Sincronizado"&&!confirm("Há dados por sincronizar que se vão perder. Sair mesmo assim?"))return;
@@ -80,12 +82,12 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;const b=
 const standalone=matchMedia("(display-mode:standalone)").matches||navigator.standalone;
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
 async function ask(){if(!("Notification"in window))return msg("Este navegador não suporta notificações. No iPhone, instale a app primeiro.");const p=await Notification.requestPermission();if(p=="granted")await subscribe();msg(p=="granted"?"Notificações activadas.":"Não permitidas. Pode mudar nas definições do navegador.")}
-function intro(){if(localStorage.bgiintro=="9.1"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
-d.innerHTML=`<b>Novidades da versão 9.1</b><p>Novo logótipo e novas cores, quadro de leads e ficha de cliente mais completa.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
+function intro(){if(localStorage.bgiintro=="10"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
+d.innerHTML=`<b>Novidades da versão 10</b><p>Novo desenho para tablet, com menu lateral e mais informação no ecrã.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
 document.body.appendChild(d);const say=t=>$("#gm2").textContent=t;
 on("in_",async()=>{if(!prompt_)return say(ios?"No iPhone: toque em Partilhar e em Adicionar ao ecrã principal.":"Abra o menu do navegador (três pontos) e toque em Instalar app ou Adicionar ao ecrã principal.");prompt_.prompt();await prompt_.userChoice;prompt_=null});
 on("nt_",async()=>{if(!("Notification"in window))return say("Instale a app primeiro.");const p=await Notification.requestPermission();if(p=="granted"&&sb)await subscribe();say(p=="granted"?"Notificações permitidas.":"Não permitidas. Mude nas definições do navegador.")});
-on("no_",()=>{localStorage.bgiintro="9.1";d.remove()})}
+on("no_",()=>{localStorage.bgiintro="10";d.remove()})}
 /* quadro de leads */
 let board=false;
 function kanban(){const m=$("main")||document.body,t=document.createElement("button");t.className="gb";t.textContent=board?"Ocultar quadro":"Ver quadro por estado";t.onclick=()=>{board=!board;draw()};m.appendChild(t);if(!board)return;
