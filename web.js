@@ -4,7 +4,7 @@ const sb=cfg.url&&cfg.key&&window.supabase?supabase.createClient(cfg.url,cfg.key
 let user=null,role=null,busy=false,again=false,timer,prompt_=null,status="Por sincronizar";
 const gate=document.createElement("div");gate.id="gate";document.body.appendChild(gate);
 const $=s=>document.querySelector(s);
-const box=h=>{gate.innerHTML=`<div class="gin">${h}</div>`;root.classList.add("gate")};
+const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 9.1</span></div>`;root.classList.add("gate")};
 const open_=()=>{root.classList.remove("gate");gate.innerHTML=""};
 const msg=t=>{const m=$("#gm");if(m)m.textContent=t};
 const btn=(id,t,p="p")=>`<button class="gb ${p}" id="${id}">${t}</button>`;
@@ -80,12 +80,17 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;const b=
 const standalone=matchMedia("(display-mode:standalone)").matches||navigator.standalone;
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
 async function ask(){if(!("Notification"in window))return msg("Este navegador não suporta notificações. No iPhone, instale a app primeiro.");const p=await Notification.requestPermission();if(p=="granted")await subscribe();msg(p=="granted"?"Notificações activadas.":"Não permitidas. Pode mudar nas definições do navegador.")}
-function intro(){if(localStorage.bgiintro)return;const d=document.createElement("div");d.id="intro";
-d.innerHTML=`<b>Instalar a BGI Serviços</b><p>${ios&&!standalone?"No iPhone: toque em Partilhar e depois em Adicionar ao ecrã principal.":"Tenha a app no ecrã inicial e receba avisos."}</p>${standalone?"":`<button class="gb p" id="in_" ${prompt_?"":"hidden"}>Instalar</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
-document.body.appendChild(d);
-on("in_",async()=>{prompt_.prompt();await prompt_.userChoice;prompt_=null;$("#in_").hidden=true});
-on("nt_",async()=>{await ask();$("#gm2").textContent=window.Notification?.permission=="granted"?"Notificações activadas.":"Ainda não activadas."});
-on("no_",()=>{localStorage.bgiintro=1;d.remove()})}
+function intro(){if(localStorage.bgiintro=="9.1"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
+d.innerHTML=`<b>Novidades da versão 9.1</b><p>Novo logótipo e novas cores, quadro de leads e ficha de cliente mais completa.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
+document.body.appendChild(d);const say=t=>$("#gm2").textContent=t;
+on("in_",async()=>{if(!prompt_)return say(ios?"No iPhone: toque em Partilhar e em Adicionar ao ecrã principal.":"Abra o menu do navegador (três pontos) e toque em Instalar app ou Adicionar ao ecrã principal.");prompt_.prompt();await prompt_.userChoice;prompt_=null});
+on("nt_",async()=>{if(!("Notification"in window))return say("Instale a app primeiro.");const p=await Notification.requestPermission();if(p=="granted"&&sb)await subscribe();say(p=="granted"?"Notificações permitidas.":"Não permitidas. Mude nas definições do navegador.")});
+on("no_",()=>{localStorage.bgiintro="9.1";d.remove()})}
+/* quadro de leads */
+let board=false;
+function kanban(){const m=$("main")||document.body,t=document.createElement("button");t.className="gb";t.textContent=board?"Ocultar quadro":"Ver quadro por estado";t.onclick=()=>{board=!board;draw()};m.appendChild(t);if(!board)return;
+const k=document.createElement("div");k.className="kan";k.innerHTML=[...new Set(S.leads.map(x=>x.st||"Novo"))].map(st=>`<div><b>${esc(st)}</b>${S.leads.filter(x=>(x.st||"Novo")==st).map(x=>`<button class="gb" data-l="${Number(x.id)}">${esc(x.t)}</button>`).join("")}</div>`).join("")||"<p>Sem leads.</p>";
+m.appendChild(k);k.querySelectorAll("[data-l]").forEach(b=>b.onclick=()=>openForm("leads",structuredClone(byId("leads",+b.dataset.l)),false))}
 /* avisos com a app fechada */
 async function subscribe(){if(!user||role=="cliente"||window.Notification?.permission!="granted"||!cfg.vapid)return false;
 try{const reg=await navigator.serviceWorker.ready,key=Uint8Array.from(atob(cfg.vapid.replace(/-/g,"+").replace(/_/g,"/")),c=>c.charCodeAt(0));
@@ -101,7 +106,7 @@ if(uniq.length){const{error}=await sb.from("app_reminders").upsert(uniq,{onConfl
 /* dinheiro: só o administrador (a base de dados também bloqueia) */
 function noMoney(){new MutationObserver(()=>document.querySelectorAll("label").forEach(l=>{if(/^(Valor previsto|Meta de vendas)/.test(l.textContent)){l.style.display="none";if(l.nextElementSibling)l.nextElementSibling.style.display="none"}})).observe(document.body,{childList:true,subtree:true});window.NOMONEY=true;root.classList.add("nomoney");S.pays=[];S.props=[];S.renew=[];S.leads.forEach(x=>delete x.val);S.cfg.goal=0;localStorage.bgi3=JSON.stringify(S)}
 const oSchedule=schedule;schedule=()=>{oSchedule();later()};
-const oDraw=draw;draw=()=>{if(window.NOMONEY&&["money","prop","services"].includes(pg))pg="home";oDraw();if(pg!="set"||!user)return;const s=document.createElement("section");s.className="box";
+const oDraw=draw;draw=()=>{if(window.NOMONEY&&["money","prop","services"].includes(pg))pg="home";oDraw();if(pg=="leads")kanban();if(pg!="set"||!user)return;const s=document.createElement("section");s.className="box";
 s.innerHTML=`<h2>Conta</h2><p class="m">${esc(user.email)} (${role})<br>${esc(status)}</p>${btn("sy_","Sincronizar agora")}${btn("ac_",role=="admin"?"Acessos e pedidos":"Pedidos de clientes","")}${btn("nf_","Activar notificações","")}${btn("out_","Sair","")}<p class="m" id="gm"></p>`;
 ($("main")||document.body).appendChild(s);on("sy_",async()=>{await sync();draw()});on("ac_",access);on("nf_",ask);on("out_",logout)};
 
@@ -116,7 +121,7 @@ if(role=="cliente")return client();
 if(role!="admin")noMoney();open_();draw();await sync();subscribe()}
 
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js");
-if(!sb){box("<h1>Falta configurar</h1><p>Preencha o ficheiro config.js com o endereço e a chave anon do Supabase.</p>");return}
+if(!sb){box("<h1>Falta configurar</h1><p>Falta a chave publishable no ficheiro config.js.</p>");intro();return}
 sb.auth.onAuthStateChange(e=>{if(e=="PASSWORD_RECOVERY")setTimeout(newPassword,300)});
 addEventListener("online",sync);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});setInterval(sync,60000);
 box("<p>A carregar...</p>");start();intro();
