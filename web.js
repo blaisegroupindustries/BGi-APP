@@ -4,7 +4,7 @@ const sb=cfg.url&&cfg.key&&window.supabase?supabase.createClient(cfg.url,cfg.key
 let user=null,role=null,busy=false,again=false,timer,prompt_=null,status="Por sincronizar";
 const gate=document.createElement("div");gate.id="gate";document.body.appendChild(gate);
 const $=s=>document.querySelector(s);
-const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 10</span></div>`;root.classList.add("gate")};
+const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 10.2</span></div>`;root.classList.add("gate")};
 const open_=()=>{root.classList.remove("gate");gate.innerHTML=""};
 const msg=t=>{const m=$("#gm");if(m)m.textContent=t};
 const btn=(id,t,p="p")=>`<button class="gb ${p}" id="${id}">${t}</button>`;
@@ -32,7 +32,8 @@ await sb.auth.signOut({scope:"local"});["bgi2","bgi3","bgisync","bgirole","bgidr
 
 async function client(){
 const{data,error}=await sb.from("app_requests").select("*").eq("user_id",user.id).order("id",{ascending:false});
-box(`<h1>Área do cliente</h1><p>${esc(user.email)}</p><textarea id="gt" rows="4" maxlength="1000" placeholder="De que serviço precisa?"></textarea>${btn("sd_","Enviar pedido")}<p id="gm">${error?"Sem ligação.":""}</p>${(data||[]).map(r=>`<div class="gr"><b>${esc(r.estado)}</b><br>${esc(r.texto)}</div>`).join("")}${btn("out_","Sair","")}`);
+const mine=(await sb.rpc("app_site_data")).data?.processos||[];
+box(`<h1>Área do cliente</h1><p>${esc(user.email)}</p>${mine.length?"<h2>Os meus processos</h2>"+mine.map(x=>proc(x)).join(""):""}<textarea id="gt" rows="4" maxlength="1000" placeholder="De que serviço precisa?"></textarea>${btn("sd_","Enviar pedido")}<p id="gm">${error?"Sem ligação.":""}</p>${(data||[]).map(r=>`<div class="gr"><b>${esc(r.estado)}</b><br>${esc(r.texto)}</div>`).join("")}${btn("out_","Sair","")}`);
 on("out_",logout);on("sd_",async()=>{const texto=$("#gt").value.trim();if(texto.length<3)return msg("Descreva o pedido.");const{error}=await sb.from("app_requests").insert({texto});error?msg("Não foi enviado."):client()})}
 
 async function access(){
@@ -41,6 +42,21 @@ box(`<h1>${role=="admin"?"Acessos e pedidos":"Pedidos de clientes"}</h1>${role==
 on("bk_",open_);on("ad_",async()=>{const{error}=await sb.rpc("app_add_member",{p_email:$("#ae").value,p_nome:$("#an").value});error?msg(error.message):access()});
 gate.querySelectorAll("[data-rm]").forEach(b=>b.onclick=async()=>{if(confirm("Remover o acesso desta pessoa?")){await sb.from("app_team").delete().eq("user_id",b.dataset.rm);access()}});
 gate.querySelectorAll("[data-q]").forEach(s=>s.onchange=async()=>{const{error}=await sb.from("app_requests").update({estado:s.value}).eq("id",s.dataset.q);if(error)msg("Não foi guardado.")})}
+
+const proc=(x,team)=>`<div class="gr"><b>${esc(x.title||x.service||"Processo")}</b><br>${esc([x.service,x.stage,x.progress!=null?x.progress+"%":""].filter(Boolean).join(" · "))}${team?`<br>${esc(x.client_email||"")}${x.notes?"<br>"+esc(x.notes):""}`:""}</div>`;
+const ed=(k,i)=>`<button class="gb" data-e="${k}:${i}">Editar</button>`;
+const FORM={processo:{client_email:"E-mail do cliente",title:"Título",service:"Serviço",stage:"Fase",progress:"Progresso (0 a 100)",notes:"Notas"},pessoa:{full_name:"Nome",phone:"Telefone",company:"Empresa"},factura:{amount:"Valor",due:"Vencimento (AAAA-MM-DD)",status:"Estado"}};
+function edit(kind,x,all){box(`<h1>${x.id==null?"Novo":"Editar"} ${kind}</h1>${Object.entries(FORM[kind]).map(([k,l])=>`<label>${l}<${k=="notes"?"textarea rows=\"4\"":"input"} data-k="${k}" ${k=="stage"||k=="status"?`list="l_${k}"`:""} ${k=="notes"?"":`value="${esc(x[k]??"")}"`}>${k=="notes"?esc(x[k]??"")+"</textarea>":""}</label>`).join("")}${["stage","status"].map(k=>`<datalist id="l_${k}">${[...new Set(all.map(r=>r[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`).join("")}${btn("sv_","Guardar")}${btn("bk_","Cancelar","")}<p id="gm"></p>`);
+on("bk_",site);on("sv_",async()=>{const p={};gate.querySelectorAll("[data-k]").forEach(i=>p[i.dataset.k]=i.value.trim()===""?null:i.value.trim());$("#sv_").disabled=true;msg("A guardar...");
+const{error}=await sb.rpc("app_site_save",{p_kind:kind,p_id:x.id==null?null:String(x.id),p});if(error){$("#sv_").disabled=false;return msg("Não foi guardado: "+error.message)}site()})}
+async function site(){box("<p>A carregar...</p>");const{data,error}=await sb.rpc("app_site_data");
+if(error){box(`<h1>Dados do site</h1><p>Não foi possível ler: ${esc(error.message)}</p>${btn("bk_","Voltar","")}`);return on("bk_",open_)}
+const P=data.pessoas||[],adm=P.filter(p=>p.role=="admin"),cli=P.filter(p=>p.role!="admin"),pr=data.processos||[],f=data.facturas||[];
+const pessoa=(p,i)=>`<div class="gr"><b>${esc(p.full_name||p.email)}</b><br>${esc([p.company,p.email,p.phone].filter(Boolean).join(" · "))}${role=="admin"?ed("pessoa",P.indexOf(p)):""}</div>`;
+const sec=(t,a,h)=>`<h2>${t} (${a.length})</h2>${a.map(h).join("")||"<p>Nada a mostrar.</p>"}`;
+box(`<h1>Dados do site</h1><input id="sq" type="search" placeholder="Procurar">${btn("np_","Novo processo")}${sec("Processos",pr,(x,i)=>proc(x,true).replace(/<\/div>$/,ed("processo",i)+"</div>"))}${sec("Clientes",cli,pessoa)}${sec("Administradores",adm,pessoa)}${role=="admin"?sec("Facturas",f,x=>`<div class="gr"><b>${esc(x.title||x.ref||"Factura")}</b><br>${esc([x.amount+" "+(x.currency||""),x.status,x.due,x.client_email].filter(Boolean).join(" · "))}${ed("factura",f.indexOf(x))}</div>`):""}${btn("bk_","Voltar","")}`);
+on("bk_",open_);const L={processo:pr,pessoa:P,factura:f};on("np_",()=>edit("processo",{},pr));
+gate.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.e.split(":");edit(k,L[k][+i],L[k])});$("#sq").oninput=e=>gate.querySelectorAll(".gr").forEach(d=>d.hidden=!d.textContent.toLowerCase().includes(e.target.value.toLowerCase()))}
 
 /* sincronização */
 const COLS=["leads","tasks","events","docs","posts","services","props","pays","renew"];
@@ -82,12 +98,12 @@ addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;const b=
 const standalone=matchMedia("(display-mode:standalone)").matches||navigator.standalone;
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
 async function ask(){if(!("Notification"in window))return msg("Este navegador não suporta notificações. No iPhone, instale a app primeiro.");const p=await Notification.requestPermission();if(p=="granted")await subscribe();msg(p=="granted"?"Notificações activadas.":"Não permitidas. Pode mudar nas definições do navegador.")}
-function intro(){if(localStorage.bgiintro=="10"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
-d.innerHTML=`<b>Novidades da versão 10</b><p>Novo desenho para tablet, com menu lateral e mais informação no ecrã.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
+function intro(){if(localStorage.bgiintro=="10.2"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
+d.innerHTML=`<b>Novidades da versão 10.2</b><p>Clientes e processos do site já podem ser editados na app.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
 document.body.appendChild(d);const say=t=>$("#gm2").textContent=t;
 on("in_",async()=>{if(!prompt_)return say(ios?"No iPhone: toque em Partilhar e em Adicionar ao ecrã principal.":"Abra o menu do navegador (três pontos) e toque em Instalar app ou Adicionar ao ecrã principal.");prompt_.prompt();await prompt_.userChoice;prompt_=null});
 on("nt_",async()=>{if(!("Notification"in window))return say("Instale a app primeiro.");const p=await Notification.requestPermission();if(p=="granted"&&sb)await subscribe();say(p=="granted"?"Notificações permitidas.":"Não permitidas. Mude nas definições do navegador.")});
-on("no_",()=>{localStorage.bgiintro="10";d.remove()})}
+on("no_",()=>{localStorage.bgiintro="10.2";d.remove()})}
 /* quadro de leads */
 let board=false;
 function kanban(){const m=$("main")||document.body,t=document.createElement("button");t.className="gb";t.textContent=board?"Ocultar quadro":"Ver quadro por estado";t.onclick=()=>{board=!board;draw()};m.appendChild(t);if(!board)return;
@@ -108,7 +124,7 @@ if(uniq.length){const{error}=await sb.from("app_reminders").upsert(uniq,{onConfl
 /* dinheiro: só o administrador (a base de dados também bloqueia) */
 function noMoney(){new MutationObserver(()=>document.querySelectorAll("label").forEach(l=>{if(/^(Valor previsto|Meta de vendas)/.test(l.textContent)){l.style.display="none";if(l.nextElementSibling)l.nextElementSibling.style.display="none"}})).observe(document.body,{childList:true,subtree:true});window.NOMONEY=true;root.classList.add("nomoney");S.pays=[];S.props=[];S.renew=[];S.leads.forEach(x=>delete x.val);S.cfg.goal=0;localStorage.bgi3=JSON.stringify(S)}
 const oSchedule=schedule;schedule=()=>{oSchedule();later()};
-const oDraw=draw;draw=()=>{if(window.NOMONEY&&["money","prop","services"].includes(pg))pg="home";oDraw();if(pg=="leads")kanban();if(pg!="set"||!user)return;const s=document.createElement("section");s.className="box";
+const oDraw=draw;draw=()=>{if(window.NOMONEY&&["money","prop","services"].includes(pg))pg="home";oDraw();if(pg=="home"&&user){const t=document.createElement("button");t.className="gb p";t.textContent="Clientes e processos do site";t.onclick=site;($("main")||document.body).appendChild(t)}if(pg=="leads")kanban();if(pg!="set"||!user)return;const s=document.createElement("section");s.className="box";
 s.innerHTML=`<h2>Conta</h2><p class="m">${esc(user.email)} (${role})<br>${esc(status)}</p>${btn("sy_","Sincronizar agora")}${btn("ac_",role=="admin"?"Acessos e pedidos":"Pedidos de clientes","")}${btn("nf_","Activar notificações","")}${btn("out_","Sair","")}<p class="m" id="gm"></p>`;
 ($("main")||document.body).appendChild(s);on("sy_",async()=>{await sync();draw()});on("ac_",access);on("nf_",ask);on("out_",logout)};
 
