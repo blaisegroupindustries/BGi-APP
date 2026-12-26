@@ -240,7 +240,7 @@ return hd("Definições","Empresa, equipa, segurança e cópias")
 +`<section class="box"><h2>Propostas</h2><label for="s_nota">Condições das novas propostas</label><textarea class="f" id="s_nota" rows="4" data-cfg="nota">${esc(c.nota)}</textarea></section>`
 +box("Mensagens de WhatsApp",c.msgs.map((m,i)=>row("msg",i,m[0],esc(m[1].slice(0,60)))),"",b("msg","Nova",-1,""))
 +`<section class="box"><h2>Cópia de segurança</h2><p class="m">Guarda tudo num ficheiro, incluindo anexos. Os dados ficam só neste telemóvel.</p><div class="act">${b("backup","Guardar cópia","","p")}${b("restore","Restaurar")}</div>${b("paste","Colar cópia da app antiga","","opt")}</section>`
-+`<div class="act">${b("go","Catálogo de serviços","services")}${b("go","Reciclagem","trash")}</div><p class="m">BGI Serviços, versão 10.2</p>`}};
++`<div class="act">${b("go","Catálogo de serviços","services")}${b("go","Reciclagem","trash")}</div><p class="m">BGI Serviços, versão 13</p>`}};
 const NAMES={home:"Início",leads:"Leads",clients:"Clientes",tasks:"Tarefas",cal:"Agenda",docs:"Documentos",posts:"Posts",money:"Dinheiro",services:"Catálogo",set:"Definições",trash:"Reciclagem",ficha:"Ficha",doc:"Documento",prop:"Proposta",events:"Evento",pays:"Pagamento",renew:"Renovação",props:"Proposta"};
 
 /* formulários */
@@ -450,4 +450,4 @@ matchMedia("(prefers-color-scheme:dark)").addEventListener?.("change",theme);
 document.addEventListener("keydown",e=>{if(e.key=="Escape")voltar()});
 window.notifMudou=()=>{if(pg=="home"||pg=="set")draw()};
 purge();theme();if(C().pin){lockOn=true;drawLock()}draw();schedule();
-</script><script src="config.js"></script><script src="supabase.js"></script><script src="web.js"></script></body></html>
+</script><script src="config.js"></script><script src="supabase.js"></script><script src="extra.js"></script><script src="web.js"></script></body></html>

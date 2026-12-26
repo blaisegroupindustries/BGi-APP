@@ -4,7 +4,7 @@ const sb=cfg.url&&cfg.key&&window.supabase?supabase.createClient(cfg.url,cfg.key
 let user=null,role=null,busy=false,again=false,timer,prompt_=null,status="Por sincronizar";
 const gate=document.createElement("div");gate.id="gate";document.body.appendChild(gate);
 const $=s=>document.querySelector(s);
-const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 10.2</span></div>`;root.classList.add("gate")};
+const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 13</span></div>`;root.classList.add("gate")};
 const open_=()=>{root.classList.remove("gate");gate.innerHTML=""};
 const msg=t=>{const m=$("#gm");if(m)m.textContent=t};
 const btn=(id,t,p="p")=>`<button class="gb ${p}" id="${id}">${t}</button>`;
@@ -32,9 +32,9 @@ await sb.auth.signOut({scope:"local"});["bgi2","bgi3","bgisync","bgirole","bgidr
 
 async function client(){
 const{data,error}=await sb.from("app_requests").select("*").eq("user_id",user.id).order("id",{ascending:false});
-const mine=(await sb.rpc("app_site_data")).data?.processos||[];
-box(`<h1>Área do cliente</h1><p>${esc(user.email)}</p>${mine.length?"<h2>Os meus processos</h2>"+mine.map(x=>proc(x)).join(""):""}<textarea id="gt" rows="4" maxlength="1000" placeholder="De que serviço precisa?"></textarea>${btn("sd_","Enviar pedido")}<p id="gm">${error?"Sem ligação.":""}</p>${(data||[]).map(r=>`<div class="gr"><b>${esc(r.estado)}</b><br>${esc(r.texto)}</div>`).join("")}${btn("out_","Sair","")}`);
-on("out_",logout);on("sd_",async()=>{const texto=$("#gt").value.trim();if(texto.length<3)return msg("Descreva o pedido.");const{error}=await sb.from("app_requests").insert({texto});error?msg("Não foi enviado."):client()})}
+const mine=(await sb.from("processes").select("*").order("created")).data||[];
+box(`<h1>Área do cliente</h1><p>${esc(user.email)}</p>${mine.length?"<h2>Os meus processos</h2>"+mine.map(x=>proc(x)+`<button class="gb p" data-o="${esc(x.id)}">Abrir projecto</button>`).join(""):""}<textarea id="gt" rows="4" maxlength="1000" placeholder="De que serviço precisa?"></textarea>${btn("sd_","Enviar pedido")}<p id="gm">${error?"Sem ligação.":""}</p>${(data||[]).map(r=>`<div class="gr"><b>${esc(r.estado)}</b><br>${esc(r.texto)}</div>`).join("")}${btn("out_","Sair","")}`);
+window.BGIx?.client();on("out_",logout);gate.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>project(b.dataset.o,client));on("sd_",async()=>{const texto=$("#gt").value.trim();if(texto.length<3)return msg("Descreva o pedido.");const{error}=await sb.from("app_requests").insert({texto});error?msg("Não foi enviado."):client()})}
 
 async function access(){
 const[t,r]=await Promise.all([role=="admin"?sb.from("app_team").select("*"):{data:[]},sb.from("app_requests").select("*").order("id",{ascending:false}).limit(100)]);
@@ -51,12 +51,63 @@ on("bk_",site);on("sv_",async()=>{const p={};gate.querySelectorAll("[data-k]").f
 const{error}=await sb.rpc("app_site_save",{p_kind:kind,p_id:x.id==null?null:String(x.id),p});if(error){$("#sv_").disabled=false;return msg("Não foi guardado: "+error.message)}site()})}
 async function site(){box("<p>A carregar...</p>");const{data,error}=await sb.rpc("app_site_data");
 if(error){box(`<h1>Dados do site</h1><p>Não foi possível ler: ${esc(error.message)}</p>${btn("bk_","Voltar","")}`);return on("bk_",open_)}
-const P=data.pessoas||[],adm=P.filter(p=>p.role=="admin"),cli=P.filter(p=>p.role!="admin"),pr=data.processos||[],f=data.facturas||[];
-const pessoa=(p,i)=>`<div class="gr"><b>${esc(p.full_name||p.email)}</b><br>${esc([p.company,p.email,p.phone].filter(Boolean).join(" · "))}${role=="admin"?ed("pessoa",P.indexOf(p)):""}</div>`;
+const P=data.pessoas||[],adm=P.filter(p=>p.role=="admin"),cli=clientes(data),pr=data.processos||[],f=data.facturas||[];
+const pessoa=(p,i)=>`<div class="gr"><b>${esc(p.full_name||p.email)}</b><br>${esc([p.company,p.email,p.phone].filter(Boolean).join(" · "))}${role=="admin"?p.id?ed("pessoa",P.indexOf(p)):"":""}</div>`;
 const sec=(t,a,h)=>`<h2>${t} (${a.length})</h2>${a.map(h).join("")||"<p>Nada a mostrar.</p>"}`;
-box(`<h1>Dados do site</h1><input id="sq" type="search" placeholder="Procurar">${btn("np_","Novo processo")}${sec("Processos",pr,(x,i)=>proc(x,true).replace(/<\/div>$/,ed("processo",i)+"</div>"))}${sec("Clientes",cli,pessoa)}${sec("Administradores",adm,pessoa)}${role=="admin"?sec("Facturas",f,x=>`<div class="gr"><b>${esc(x.title||x.ref||"Factura")}</b><br>${esc([x.amount+" "+(x.currency||""),x.status,x.due,x.client_email].filter(Boolean).join(" · "))}${ed("factura",f.indexOf(x))}</div>`):""}${btn("bk_","Voltar","")}`);
-on("bk_",open_);const L={processo:pr,pessoa:P,factura:f};on("np_",()=>edit("processo",{},pr));
+box(`<h1>Dados do site</h1><input id="sq" type="search" placeholder="Procurar">${btn("np_","Novo processo")}${sec("Processos",pr,(x,i)=>proc(x,true).replace(/<\/div>$/,(role=="admin"?`<button class="gb p" data-o="${esc(x.id)}">Abrir projecto</button>`:"")+ed("processo",i)+"</div>"))}${sec("Clientes",cli,pessoa)}${sec("Administradores",adm,pessoa)}${role=="admin"?sec("Facturas",f,x=>`<div class="gr"><b>${esc(x.title||x.ref||"Factura")}</b><br>${esc([x.amount+" "+(x.currency||""),x.status,x.due,x.client_email].filter(Boolean).join(" · "))}${ed("factura",f.indexOf(x))}</div>`):""}${btn("bk_","Voltar","")}`);
+on("bk_",open_);gate.querySelectorAll("[data-o]").forEach(b=>b.onclick=()=>project(b.dataset.o,site));const L={processo:pr,pessoa:P,factura:f};on("np_",()=>edit("processo",{},pr));
 gate.querySelectorAll("[data-e]").forEach(b=>b.onclick=()=>{const[k,i]=b.dataset.e.split(":");edit(k,L[k][+i],L[k])});$("#sq").oninput=e=>gate.querySelectorAll(".gr").forEach(d=>d.hidden=!d.textContent.toLowerCase().includes(e.target.value.toLowerCase()))}
+
+const clientes=d=>{const P=(d.pessoas||[]).filter(p=>p.role!="admin"),seen=new Set((d.pessoas||[]).map(p=>(p.email||"").toLowerCase()));
+(d.processos||[]).forEach(x=>{const e=(x.client_email||"").toLowerCase();if(e&&!seen.has(e)){seen.add(e);P.push({email:x.client_email})}});return P};
+async function siteClients(){const s=document.createElement("section");s.className="box";s.id="sc";s.innerHTML="<h2>Clientes do site</h2><p>A carregar...</p>";($("main")||document.body).prepend(s);
+const{data,error}=await sb.rpc("app_site_data");if(error){s.innerHTML=`<h2>Clientes do site</h2><p>Não foi possível ler: ${esc(error.message)}</p>`;return}
+const C_=clientes(data),pr=data.processos||[];
+s.innerHTML=`<h2>Clientes do site (${C_.length})</h2>${C_.map(c=>`<div class="gr"><b>${esc(c.full_name||c.email)}</b><br>${esc([c.company,c.email,c.phone].filter(Boolean).join(" · "))}${pr.filter(x=>(x.client_email||"").toLowerCase()==(c.email||"").toLowerCase()).map(x=>`<button class="gb" data-p="${esc(x.id)}">${esc(x.title||x.service||"Processo")} · ${esc(x.stage||"")}</button>`).join("")}</div>`).join("")||"<p>Ainda não há clientes no site.</p>"}`;
+s.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>role=="admin"?project(b.dataset.p,open_):site())}
+/* projecto: entregas, facturas, mensagens e ficheiros do site */
+async function project(id,back){const adm=role=="admin";box("<p>A carregar...</p>");
+const q=t=>sb.from(t).select("*").eq(t=="processes"?"id":"process_id",id).order("created");
+const R=await Promise.all(["processes","deliverables","invoices","messages","files"].map(q)),err=R.find(r=>r.error);
+const x=R[0].data?.[0],[D,I,M,F]=R.slice(1).map(r=>r.data||[]);
+if(err||!x){box(`<h1>Projecto</h1><p>${esc(err?.error.message||"Sem acesso. A sua conta tem de ser administradora também no site.")}</p>${btn("bk_","Voltar","")}`);return on("bk_",back)}
+const sec=(t,a,h,extra="")=>`<h2>${t}</h2>${a.map(h).join("")||"<p>Nada ainda.</p>"}${extra}`,act=(a,v,t)=>`<button class="gb" data-a2="${a}" data-v="${esc(v)}">${t}</button>`;
+box(`<h1>${esc(x.title||x.service||"Projecto")}</h1><p>${esc([x.stage,(x.progress||0)+"%",x.client_email].filter(Boolean).join(" · "))}</p>
+${sec("Entregas",D,d=>`<div class="gr"><b>${esc(d.title)}</b> · ${esc(d.status)}<br>${/^https?:/i.test(d.url)?`<a href="${esc(d.url)}" target="_blank" rel="noopener">Abrir</a>`:""}${d.comment?"<br>"+esc(d.comment):""}${!adm&&d.status=="pendente"?act("ok",d.id,"Aprovar")+act("alt",d.id,"Pedir alterações"):""}</div>`,adm?`<input id="dt" placeholder="Título da entrega"><input id="du" placeholder="Link (https://)">${act("nd","","Adicionar entrega")}`:"")}
+${sec("Facturas",I,f=>`<div class="gr"><b>${esc(f.amount)} ${esc(f.currency||"MZN")}</b> · ${esc(f.status)}<br>${esc([f.due,f.ref].filter(Boolean).join(" · "))}${f.status=="pago"?"":adm?act("paid",f.id,"Confirmar pago"):act("pay",f.id,"Já paguei")}${adm?act("deli",f.id,"Apagar factura"):""}</div>`,adm?`<input id="fv" type="number" min="0" placeholder="Valor em MZN"><input id="fd" type="date">${act("nf","","Criar factura")}`:"")}
+${sec("Mensagens",M,m=>`<div class="gr"><b>${m.from_admin?"BGI":"Cliente"}</b><br>${esc(m.body)}</div>`,`<textarea id="mb" rows="3" placeholder="Escrever mensagem"></textarea>${act("msg","","Enviar")}`)}
+${sec("Ficheiros",F,f=>`<div class="gr">${esc(f.name)}${act("dl",f.path,"Descarregar")}</div>`,`<input id="up" type="file">${act("up","","Carregar ficheiro")}`)}
+<p id="gm"></p>${adm?act("delp","","Apagar projecto"):""}${btn("bk_","Voltar","")}`);
+on("bk_",back);window.BGIx?.project(x,I,id);
+gate.querySelectorAll("[data-a2]").forEach(b=>b.onclick=async()=>{const a=b.dataset.a2,v=b.dataset.v,val=i=>($("#"+i)?.value||"").trim();let r;b.disabled=true;
+const stop=t=>{b.disabled=false;msg(t)};
+if(a=="nd"){if(!val("dt"))return stop("Escreva o título.");r=await sb.from("deliverables").insert({process_id:id,title:val("dt"),url:val("du")})}
+if(a=="nf"){if(!(+val("fv")>0))return stop("Escreva o valor.");r=await sb.from("invoices").insert({process_id:id,amount:+val("fv"),due:val("fd")||null})}
+if(a=="paid"){if(!confirm("Confirmar que esta factura foi paga?"))return stop("");r=await sb.rpc("admin_confirm_payment",{invoice_id:v})}
+if(a=="pay"){const ref=prompt("Referência do pagamento");if(!ref)return stop("");r=await sb.rpc("submit_payment",{i:v,r:ref})}
+if(a=="ok"||a=="alt"){const c=a=="alt"?prompt("O que deve mudar?"):"";if(c===null)return stop("");r=await sb.rpc("review_deliverable",{d:v,s:a=="ok"?"aprovado":"alteracoes",c})}
+if(a=="msg"){if(!val("mb"))return stop("Escreva a mensagem.");r=await sb.from("messages").insert({process_id:id,body:val("mb"),from_admin:adm})}
+if(a=="dl"){const u=await sb.storage.from("files").createSignedUrl(v,300);b.disabled=false;return u.data?location.assign(u.data.signedUrl):msg(u.error.message)}
+if(a=="up"){const f=$("#up").files[0];if(!f)return stop("Escolha um ficheiro.");const path=`${id}/${Date.now()}-${f.name.replace(/[^\w.-]/g,"_")}`;r=await sb.storage.from("files").upload(path,f);if(!r.error)r=await sb.from("files").insert({process_id:id,name:f.name,path,from_admin:adm})}
+if(a=="deli"){if(!confirm("Apagar esta factura? Não há como recuperar."))return stop("");r=await sb.from("invoices").delete().eq("id",v)}
+if(a=="delp"){if(!confirm("Apagar o projecto com as entregas, facturas e mensagens? Não há como recuperar."))return stop("");r=await sb.from("processes").delete().eq("id",id);if(!r.error)return back()}
+r?.error?stop("Falhou: "+r.error.message):project(id,back)})}
+
+async function admin(){box("<p>A carregar...</p>");
+const R=await Promise.all([sb.from("notifs").select("*").order("created",{ascending:false}).limit(30),sb.from("invites").select("*"),sb.from("profiles").select("*").order("email"),sb.from("invoices").select("*"),sb.from("processes").select("stage")]);
+const err=R.find(r=>r.error),[N_,V,P,I,Q]=R.map(r=>r.data||[]);
+const bars=o=>{const max=Math.max(1,...Object.values(o));return Object.entries(o).map(([k,v])=>`<div>${esc(k)}: ${Number(v).toLocaleString("pt-PT")}<div style="height:10px;border-radius:5px;background:#2563eb;width:${v/max*100}%"></div></div>`).join("")||"<p>Sem dados.</p>"};
+const month={},stage={};I.filter(f=>f.status=="pago"&&f.paid_at).sort((a,b)=>a.paid_at<b.paid_at?-1:1).forEach(f=>{const k=f.paid_at.slice(0,7)+" "+(f.currency||"MZN");month[k]=(month[k]||0)+ +f.amount});Q.forEach(q=>stage[q.stage||"Sem fase"]=(stage[q.stage||"Sem fase"]||0)+1);
+box(`<h1>Administração do site</h1><p id="gm">${err?esc(err.error.message):""}</p>
+<h2>Notificações (${N_.filter(n=>!n.read).length} por ler)</h2>${N_.map(n=>`<div class="gr">${n.read?"":"<b>Nova</b> · "}${esc(n.title)}<br>${esc(n.body)}</div>`).join("")||"<p>Nada ainda.</p>"}${btn("rd_","Marcar todas como lidas","")}
+<h2>Receita por mês</h2>${bars(month)}<h2>Projectos por fase</h2>${bars(stage)}
+<h2>Convidar administrador</h2><p>Quem criar conta com este e-mail entra como administrador do site.</p><input id="iv" type="email" placeholder="E-mail">${btn("in2","Convidar")}${V.map(v=>`<div class="gr">${esc(v.email)}<button class="gb" data-iv="${esc(v.email)}">Remover convite</button></div>`).join("")}
+<h2>Contas e papéis</h2>${P.map(p=>`<div class="gr">${esc(p.email)} · ${p.role=="admin"?"administrador":"cliente"}${p.id==user.id?"":`<button class="gb" data-r="${esc(p.id)}" data-n="${p.role=="admin"?"client":"admin"}">${p.role=="admin"?"Passar a cliente":"Tornar administrador"}</button>`}</div>`).join("")}${btn("bk_","Voltar","")}`);
+const done=r=>r.error?msg("Falhou: "+r.error.message):admin();
+on("bk_",open_);on("rd_",async()=>done(await sb.from("notifs").update({read:true}).eq("read",false)));
+on("in2",async()=>{const email=$("#iv").value.trim().toLowerCase();if(!email.includes("@"))return msg("Escreva o e-mail.");if(confirm(email+" vai poder ver e alterar tudo no site. Convidar?"))done(await sb.from("invites").insert({email}))});
+gate.querySelectorAll("[data-iv]").forEach(b=>b.onclick=async()=>done(await sb.from("invites").delete().eq("email",b.dataset.iv)));
+gate.querySelectorAll("[data-r]").forEach(b=>b.onclick=async()=>{if(confirm(b.textContent+"?"))done(await sb.rpc("admin_set_role",{target_id:b.dataset.r,new_role:b.dataset.n}))})}
 
 /* sincronização */
 const COLS=["leads","tasks","events","docs","posts","services","props","pays","renew"];
@@ -97,13 +148,19 @@ const later=()=>{clearTimeout(timer);timer=setTimeout(sync,2000)};
 addEventListener("beforeinstallprompt",e=>{e.preventDefault();prompt_=e;const b=$("#in_");if(b)b.hidden=false});
 const standalone=matchMedia("(display-mode:standalone)").matches||navigator.standalone;
 const ios=/iphone|ipad|ipod/i.test(navigator.userAgent);
-async function ask(){if(!("Notification"in window))return msg("Este navegador não suporta notificações. No iPhone, instale a app primeiro.");const p=await Notification.requestPermission();if(p=="granted")await subscribe();msg(p=="granted"?"Notificações activadas.":"Não permitidas. Pode mudar nas definições do navegador.")}
-function intro(){if(localStorage.bgiintro=="10.2"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
-d.innerHTML=`<b>Novidades da versão 10.2</b><p>Clientes e processos do site já podem ser editados na app.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
+const NOHELP="O Android bloqueou o pedido. No Chrome toque no ícone à esquerda do endereço, depois em Permissões > Notificações > Permitir. Se instalou a app: Definições do telemóvel > Apps > BGI Serviços (ou Chrome) > Notificações > activar. Depois volte aqui.";
+async function notify(say){if(!("Notification"in window)||!navigator.serviceWorker)return say("Este navegador não permite notificações. Abra app.bgiservicos.com no Chrome (no iPhone, instale primeiro).");
+if(Notification.permission=="denied")return say(NOHELP);
+const p=await Notification.requestPermission();if(p!="granted")return say(NOHELP);
+const reg=await navigator.serviceWorker.ready;await reg.showNotification("BGI Serviços",{body:"Notificações activadas neste telemóvel.",icon:"icon-192.png"});
+const ok=sb&&user?await subscribe():false;say(ok?"Activadas. Deve ver agora uma notificação de teste.":"Permitidas. Entre na sua conta para receber avisos com a app fechada.")}
+const ask=()=>notify(msg);
+function intro(){if(localStorage.bgiintro=="13"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
+d.innerHTML=`<b>Novidades da versão 13</b><p>Painel do mês, propostas, despesas, comprovativos, briefing, modelos e avaliação.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
 document.body.appendChild(d);const say=t=>$("#gm2").textContent=t;
 on("in_",async()=>{if(!prompt_)return say(ios?"No iPhone: toque em Partilhar e em Adicionar ao ecrã principal.":"Abra o menu do navegador (três pontos) e toque em Instalar app ou Adicionar ao ecrã principal.");prompt_.prompt();await prompt_.userChoice;prompt_=null});
-on("nt_",async()=>{if(!("Notification"in window))return say("Instale a app primeiro.");const p=await Notification.requestPermission();if(p=="granted"&&sb)await subscribe();say(p=="granted"?"Notificações permitidas.":"Não permitidas. Mude nas definições do navegador.")});
-on("no_",()=>{localStorage.bgiintro="10.2";d.remove()})}
+on("nt_",()=>notify(say));
+on("no_",()=>{localStorage.bgiintro="13";d.remove()})}
 /* quadro de leads */
 let board=false;
 function kanban(){const m=$("main")||document.body,t=document.createElement("button");t.className="gb";t.textContent=board?"Ocultar quadro":"Ver quadro por estado";t.onclick=()=>{board=!board;draw()};m.appendChild(t);if(!board)return;
@@ -124,10 +181,11 @@ if(uniq.length){const{error}=await sb.from("app_reminders").upsert(uniq,{onConfl
 /* dinheiro: só o administrador (a base de dados também bloqueia) */
 function noMoney(){new MutationObserver(()=>document.querySelectorAll("label").forEach(l=>{if(/^(Valor previsto|Meta de vendas)/.test(l.textContent)){l.style.display="none";if(l.nextElementSibling)l.nextElementSibling.style.display="none"}})).observe(document.body,{childList:true,subtree:true});window.NOMONEY=true;root.classList.add("nomoney");S.pays=[];S.props=[];S.renew=[];S.leads.forEach(x=>delete x.val);S.cfg.goal=0;localStorage.bgi3=JSON.stringify(S)}
 const oSchedule=schedule;schedule=()=>{oSchedule();later()};
-const oDraw=draw;draw=()=>{if(window.NOMONEY&&["money","prop","services"].includes(pg))pg="home";oDraw();if(pg=="home"&&user){const t=document.createElement("button");t.className="gb p";t.textContent="Clientes e processos do site";t.onclick=site;($("main")||document.body).appendChild(t)}if(pg=="leads")kanban();if(pg!="set"||!user)return;const s=document.createElement("section");s.className="box";
+const oDraw=draw;draw=()=>{if(window.NOMONEY&&["money","prop","services"].includes(pg))pg="home";oDraw();if(pg=="home"&&user){const t=document.createElement("button");t.className="gb p";t.textContent="Clientes e processos do site";t.onclick=site;($("main")||document.body).appendChild(t);if(role=="admin"){const a=document.createElement("button");a.className="gb";a.textContent="Administração do site";a.onclick=admin;($("main")||document.body).appendChild(a)}}if(pg=="leads")kanban();if(pg=="home"&&user&&sb)window.BGIx?.home();if(pg=="clients"&&user&&sb)siteClients();if(pg!="set"||!user)return;const s=document.createElement("section");s.className="box";
 s.innerHTML=`<h2>Conta</h2><p class="m">${esc(user.email)} (${role})<br>${esc(status)}</p>${btn("sy_","Sincronizar agora")}${btn("ac_",role=="admin"?"Acessos e pedidos":"Pedidos de clientes","")}${btn("nf_","Activar notificações","")}${btn("out_","Sair","")}<p class="m" id="gm"></p>`;
 ($("main")||document.body).appendChild(s);on("sy_",async()=>{await sync();draw()});on("ac_",access);on("nf_",ask);on("out_",logout)};
 
+window.BGI={get sb(){return sb},get role(){return role},box,open_,client,project};
 async function start(){
 const{data:{session}}=await sb.auth.getSession();if(!session)return login(false);
 user=session.user;const{data,error}=await sb.rpc("app_my_role");
