@@ -4,25 +4,36 @@ const sb=cfg.url&&cfg.key&&window.supabase?supabase.createClient(cfg.url,cfg.key
 let user=null,role=null,busy=false,again=false,timer,prompt_=null,status="Por sincronizar";
 const gate=document.createElement("div");gate.id="gate";document.body.appendChild(gate);
 const $=s=>document.querySelector(s);
-const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 13</span></div>`;root.classList.add("gate")};
+const box=h=>{gate.innerHTML=`<div class="gin"><img src="icon-192.png" alt="BGI" style="display:block;width:110px;margin:0 auto 8px;border-radius:24px">${h}<span class="ver">Versão 16</span></div>`;root.classList.add("gate")};
 const open_=()=>{root.classList.remove("gate");gate.innerHTML=""};
 const msg=t=>{const m=$("#gm");if(m)m.textContent=t};
 const btn=(id,t,p="p")=>`<button class="gb ${p}" id="${id}">${t}</button>`;
 const on=(id,f)=>{const e=$("#"+id);if(e)e.onclick=f};
 
-const eye=()=>on("eye_",()=>{const i=$("#gp"),show=i.type=="password";i.type=show?"text":"password";$("#eye_").textContent=show?"Ocultar palavra-passe":"Mostrar palavra-passe"});
+const EYE='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+const passField=(auto)=>`<label for="gp">Palavra-passe</label><div class="pw"><input id="gp" type="password" placeholder="Mínimo 8 caracteres" autocomplete="${auto}"><button type="button" id="eye_" aria-label="Mostrar palavra-passe" aria-pressed="false">${EYE}</button></div>`;
+const eye=()=>on("eye_",()=>{const i=$("#gp"),show=i.type=="password",e=$("#eye_");i.type=show?"text":"password";e.setAttribute("aria-pressed",show);e.setAttribute("aria-label",show?"Ocultar palavra-passe":"Mostrar palavra-passe")});
+const enter=id=>gate.querySelectorAll("input").forEach(i=>i.onkeydown=e=>{if(e.key=="Enter")$("#"+id).click()});
 function login(signup){
-box(`<h1>BGI Serviços</h1><p>${signup?"Criar conta":"Entrar"}</p><input id="ge" type="email" placeholder="E-mail" autocomplete="email"><input id="gp" type="password" placeholder="Palavra-passe (mínimo 8)" autocomplete="${signup?"new":"current"}-password">${btn("eye_","Mostrar palavra-passe","")}${btn("go_",signup?"Criar conta":"Entrar")}${btn("gg_","Continuar com Google","")}${btn("sw_",signup?"Já tenho conta":"Criar conta","")}${signup?"":btn("rs_","Esqueci a palavra-passe","")}<p id="gm"></p>`);
-eye();on("gg_",async()=>{msg("A abrir o Google...");const{error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(error)msg("Não foi possível abrir o Google: "+error.message)});
-on("sw_",()=>login(!signup));
+box(`<div class="lg"><h1>${signup?"Criar a sua conta":"Bem-vindo"}</h1><p class="sub">${signup?"Leva menos de um minuto.":"Entre para continuar."}</p>
+<button id="gg_" class="gbtn"><img src="google.svg" alt="" width="22" height="22">Continuar com Google</button>
+<p class="or"><span>ou com e-mail</span></p>
+<div class="seg"><button id="t_in" aria-pressed="${!signup}">Entrar</button><button id="t_up" aria-pressed="${signup}">Criar conta</button></div>
+<label for="ge">E-mail</label><input id="ge" type="email" placeholder="nome@exemplo.com" autocomplete="email">
+${passField(signup?"new-password":"current-password")}
+${signup?"":'<button id="rs_" class="lnk">Esqueci a palavra-passe</button>'}
+<p id="gm" role="status"></p>${btn("go_",signup?"Criar conta":"Entrar")}</div>`);
+eye();enter("go_");
+on("t_in",()=>signup&&login(false));on("t_up",()=>!signup&&login(true));
+on("gg_",async()=>{msg("A abrir o Google...");const{error}=await sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin+location.pathname}});if(error)msg("Não foi possível abrir o Google: "+error.message)});
 on("go_",async()=>{const email=$("#ge").value.trim(),password=$("#gp").value;if(!email||password.length<8)return msg("Escreva o e-mail e pelo menos 8 caracteres.");msg("Aguarde...");
 const r=signup?await sb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname}}):await sb.auth.signInWithPassword({email,password});
-if(r.error)return msg(signup?"Não foi possível criar a conta: "+r.error.message:"Não foi possível entrar. Verifique os dados, a ligação e se confirmou o e-mail.");
+if(r.error)return msg(signup?"Não foi possível criar a conta: "+r.error.message:"Não foi possível entrar. Verifique os dados e se confirmou o e-mail.");
 if(signup&&!r.data.session)return msg("Enviámos um e-mail. Confirme e depois entre.");start()});
 on("rs_",async()=>{const e=$("#ge").value.trim();if(!e)return msg("Escreva o e-mail primeiro.");await sb.auth.resetPasswordForEmail(e,{redirectTo:location.origin+location.pathname});msg("Se a conta existir, receberá um e-mail.")});
 }
-function newPassword(){box(`<h1>Nova palavra-passe</h1><input id="gp" type="password" placeholder="Mínimo 8">${btn("eye_","Mostrar palavra-passe","")}${btn("ok_","Guardar")}<p id="gm"></p>`);
-eye();on("ok_",async()=>{const password=$("#gp").value;if(password.length<8)return msg("Mínimo 8 caracteres.");const{error}=await sb.auth.updateUser({password});error?msg(error.message):start()})}
+function newPassword(){box(`<div class="lg"><h1>Nova palavra-passe</h1>${passField("new-password")}<p id="gm" role="status"></p>${btn("ok_","Guardar")}</div>`);
+eye();enter("ok_");on("ok_",async()=>{const password=$("#gp").value;if(password.length<8)return msg("Mínimo 8 caracteres.");const{error}=await sb.auth.updateUser({password});error?msg(error.message):start()})}
 
 async function logout(){
 if(role!="cliente"){await sync();if(status!="Sincronizado"&&!confirm("Há dados por sincronizar que se vão perder. Sair mesmo assim?"))return;
@@ -46,8 +57,8 @@ gate.querySelectorAll("[data-q]").forEach(s=>s.onchange=async()=>{const{error}=a
 const proc=(x,team)=>`<div class="gr"><b>${esc(x.title||x.service||"Processo")}</b><br>${esc([x.service,x.stage,x.progress!=null?x.progress+"%":""].filter(Boolean).join(" · "))}${team?`<br>${esc(x.client_email||"")}${x.notes?"<br>"+esc(x.notes):""}`:""}</div>`;
 const ed=(k,i)=>`<button class="gb" data-e="${k}:${i}">Editar</button>`;
 const FORM={processo:{client_email:"E-mail do cliente",title:"Título",service:"Serviço",stage:"Fase",progress:"Progresso (0 a 100)",notes:"Notas"},pessoa:{full_name:"Nome",phone:"Telefone",company:"Empresa"},factura:{amount:"Valor",due:"Vencimento (AAAA-MM-DD)",status:"Estado"}};
-function edit(kind,x,all){box(`<h1>${x.id==null?"Novo":"Editar"} ${kind}</h1>${Object.entries(FORM[kind]).map(([k,l])=>`<label>${l}<${k=="notes"?"textarea rows=\"4\"":"input"} data-k="${k}" ${k=="stage"||k=="status"?`list="l_${k}"`:""} ${k=="notes"?"":`value="${esc(x[k]??"")}"`}>${k=="notes"?esc(x[k]??"")+"</textarea>":""}</label>`).join("")}${["stage","status"].map(k=>`<datalist id="l_${k}">${[...new Set(all.map(r=>r[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`).join("")}${btn("sv_","Guardar")}${btn("bk_","Cancelar","")}<p id="gm"></p>`);
-on("bk_",site);on("sv_",async()=>{const p={};gate.querySelectorAll("[data-k]").forEach(i=>p[i.dataset.k]=i.value.trim()===""?null:i.value.trim());$("#sv_").disabled=true;msg("A guardar...");
+function edit(kind,x,all){box(`<h1>${x.id==null?"Novo":"Editar"} ${kind}</h1>${Object.entries(FORM[kind]).map(([k,l])=>`<label>${l}<${k=="notes"?"textarea rows=\"4\"":"input"} data-kk="${k}" ${k=="stage"||k=="status"?`list="l_${k}"`:""} ${k=="notes"?"":`value="${esc(x[k]??"")}"`}>${k=="notes"?esc(x[k]??"")+"</textarea>":""}</label>`).join("")}${["stage","status"].map(k=>`<datalist id="l_${k}">${[...new Set(all.map(r=>r[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("")}</datalist>`).join("")}${btn("sv_","Guardar")}${btn("bk_","Cancelar","")}<p id="gm"></p>`);
+on("bk_",site);on("sv_",async()=>{const p={};gate.querySelectorAll("[data-kk]").forEach(i=>p[i.dataset.kk]=i.value.trim()===""?null:i.value.trim());$("#sv_").disabled=true;msg("A guardar...");
 const{error}=await sb.rpc("app_site_save",{p_kind:kind,p_id:x.id==null?null:String(x.id),p});if(error){$("#sv_").disabled=false;return msg("Não foi guardado: "+error.message)}site()})}
 async function site(){box("<p>A carregar...</p>");const{data,error}=await sb.rpc("app_site_data");
 if(error){box(`<h1>Dados do site</h1><p>Não foi possível ler: ${esc(error.message)}</p>${btn("bk_","Voltar","")}`);return on("bk_",open_)}
@@ -63,8 +74,8 @@ const clientes=d=>{const P=(d.pessoas||[]).filter(p=>p.role!="admin"),seen=new S
 async function siteClients(){const s=document.createElement("section");s.className="box";s.id="sc";s.innerHTML="<h2>Clientes do site</h2><p>A carregar...</p>";($("main")||document.body).prepend(s);
 const{data,error}=await sb.rpc("app_site_data");if(error){s.innerHTML=`<h2>Clientes do site</h2><p>Não foi possível ler: ${esc(error.message)}</p>`;return}
 const C_=clientes(data),pr=data.processos||[];
-s.innerHTML=`<h2>Clientes do site (${C_.length})</h2>${C_.map(c=>`<div class="gr"><b>${esc(c.full_name||c.email)}</b><br>${esc([c.company,c.email,c.phone].filter(Boolean).join(" · "))}${pr.filter(x=>(x.client_email||"").toLowerCase()==(c.email||"").toLowerCase()).map(x=>`<button class="gb" data-p="${esc(x.id)}">${esc(x.title||x.service||"Processo")} · ${esc(x.stage||"")}</button>`).join("")}</div>`).join("")||"<p>Ainda não há clientes no site.</p>"}`;
-s.querySelectorAll("[data-p]").forEach(b=>b.onclick=()=>role=="admin"?project(b.dataset.p,open_):site())}
+s.innerHTML=`<h2>Clientes do site (${C_.length})</h2>${C_.map(c=>`<div class="gr"><b>${esc(c.full_name||c.email)}</b><br>${esc([c.company,c.email,c.phone].filter(Boolean).join(" · "))}${pr.filter(x=>(x.client_email||"").toLowerCase()==(c.email||"").toLowerCase()).map(x=>`<button class="gb" data-pp="${esc(x.id)}">${esc(x.title||x.service||"Processo")} · ${esc(x.stage||"")}</button>`).join("")}</div>`).join("")||"<p>Ainda não há clientes no site.</p>"}`;
+s.querySelectorAll("[data-pp]").forEach(b=>b.onclick=()=>role=="admin"?project(b.dataset.pp,open_):site())}
 /* projecto: entregas, facturas, mensagens e ficheiros do site */
 async function project(id,back){const adm=role=="admin";box("<p>A carregar...</p>");
 const q=t=>sb.from(t).select("*").eq(t=="processes"?"id":"process_id",id).order("created");
@@ -155,12 +166,12 @@ const p=await Notification.requestPermission();if(p!="granted")return say(NOHELP
 const reg=await navigator.serviceWorker.ready;await reg.showNotification("BGI Serviços",{body:"Notificações activadas neste telemóvel.",icon:"icon-192.png"});
 const ok=sb&&user?await subscribe():false;say(ok?"Activadas. Deve ver agora uma notificação de teste.":"Permitidas. Entre na sua conta para receber avisos com a app fechada.")}
 const ask=()=>notify(msg);
-function intro(){if(localStorage.bgiintro=="13"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
-d.innerHTML=`<b>Novidades da versão 13</b><p>Painel do mês, propostas, despesas, comprovativos, briefing, modelos e avaliação.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
+function intro(){if(localStorage.bgiintro=="16"||$("#intro"))return;const d=document.createElement("div");d.id="intro";
+d.innerHTML=`<b>Novidades da versão 16</b><p>Novo ecrã de entrada.</p>${standalone?"":`<button class="gb p" id="in_">Instalar a app</button>`}<button class="gb p" id="nt_">Activar notificações</button><button class="gb" id="no_">Fechar</button><p id="gm2"></p>`;
 document.body.appendChild(d);const say=t=>$("#gm2").textContent=t;
 on("in_",async()=>{if(!prompt_)return say(ios?"No iPhone: toque em Partilhar e em Adicionar ao ecrã principal.":"Abra o menu do navegador (três pontos) e toque em Instalar app ou Adicionar ao ecrã principal.");prompt_.prompt();await prompt_.userChoice;prompt_=null});
 on("nt_",()=>notify(say));
-on("no_",()=>{localStorage.bgiintro="13";d.remove()})}
+on("no_",()=>{localStorage.bgiintro="16";d.remove()})}
 /* quadro de leads */
 let board=false;
 function kanban(){const m=$("main")||document.body,t=document.createElement("button");t.className="gb";t.textContent=board?"Ocultar quadro":"Ver quadro por estado";t.onclick=()=>{board=!board;draw()};m.appendChild(t);if(!board)return;
@@ -181,11 +192,11 @@ if(uniq.length){const{error}=await sb.from("app_reminders").upsert(uniq,{onConfl
 /* dinheiro: só o administrador (a base de dados também bloqueia) */
 function noMoney(){new MutationObserver(()=>document.querySelectorAll("label").forEach(l=>{if(/^(Valor previsto|Meta de vendas)/.test(l.textContent)){l.style.display="none";if(l.nextElementSibling)l.nextElementSibling.style.display="none"}})).observe(document.body,{childList:true,subtree:true});window.NOMONEY=true;root.classList.add("nomoney");S.pays=[];S.props=[];S.renew=[];S.leads.forEach(x=>delete x.val);S.cfg.goal=0;localStorage.bgi3=JSON.stringify(S)}
 const oSchedule=schedule;schedule=()=>{oSchedule();later()};
-const oDraw=draw;draw=()=>{if(window.NOMONEY&&["money","prop","services"].includes(pg))pg="home";oDraw();if(pg=="home"&&user){const t=document.createElement("button");t.className="gb p";t.textContent="Clientes e processos do site";t.onclick=site;($("main")||document.body).appendChild(t);if(role=="admin"){const a=document.createElement("button");a.className="gb";a.textContent="Administração do site";a.onclick=admin;($("main")||document.body).appendChild(a)}}if(pg=="leads")kanban();if(pg=="home"&&user&&sb)window.BGIx?.home();if(pg=="clients"&&user&&sb)siteClients();if(pg!="set"||!user)return;const s=document.createElement("section");s.className="box";
+const oDraw=draw;draw=()=>{if(window.NOMONEY&&["money","prop","services"].includes(pg))pg="home";oDraw();if(pg=="home"&&user){const t=document.createElement("button");t.className="gb p";t.textContent="Clientes e processos do site";t.onclick=site;($("main")||document.body).appendChild(t);if(role=="admin"){const a=document.createElement("button");a.className="gb";a.textContent="Administração do site";a.onclick=admin;($("main")||document.body).appendChild(a)}}if(pg=="leads")kanban();if(pg=="home"&&user&&sb){window.BGIx?.home();if(role!="cliente"){window.BGIt?.home();window.BGIn?.home()}}if(pg=="clients"&&user&&sb)siteClients();if(pg!="set"||!user)return;const s=document.createElement("section");s.className="box";
 s.innerHTML=`<h2>Conta</h2><p class="m">${esc(user.email)} (${role})<br>${esc(status)}</p>${btn("sy_","Sincronizar agora")}${btn("ac_",role=="admin"?"Acessos e pedidos":"Pedidos de clientes","")}${btn("nf_","Activar notificações","")}${btn("out_","Sair","")}<p class="m" id="gm"></p>`;
 ($("main")||document.body).appendChild(s);on("sy_",async()=>{await sync();draw()});on("ac_",access);on("nf_",ask);on("out_",logout)};
 
-window.BGI={get sb(){return sb},get role(){return role},box,open_,client,project};
+window.BGI={get sb(){return sb},get user(){return user},get role(){return role},box,open_,client,project};
 async function start(){
 const{data:{session}}=await sb.auth.getSession();if(!session)return login(false);
 user=session.user;const{data,error}=await sb.rpc("app_my_role");
@@ -193,12 +204,12 @@ const cache=JSON.parse(localStorage.bgirole||"null");
 if(data)role=data,localStorage.bgirole=JSON.stringify({id:user.id,role});
 else if(cache?.id==user.id&&!navigator.onLine)role=cache.role;
 else{box(`<p>Não foi possível confirmar o seu acesso. ${esc(error?.message||"")}</p>${btn("re_","Tentar de novo")}`);return on("re_",start)}
-if(role=="cliente")return client();
-if(role!="admin")noMoney();open_();draw();await sync();subscribe()}
+if(role=="cliente"){await client();return intro()}
+if(role!="admin")noMoney();open_();draw();intro();await sync();subscribe()}
 
 if("serviceWorker"in navigator&&location.protocol.startsWith("http"))navigator.serviceWorker.register("sw.js");
 if(!sb){box("<h1>Falta configurar</h1><p>Falta a chave publishable no ficheiro config.js.</p>");intro();return}
 sb.auth.onAuthStateChange(e=>{if(e=="PASSWORD_RECOVERY")setTimeout(newPassword,300)});
 addEventListener("online",sync);document.addEventListener("visibilitychange",()=>{if(!document.hidden)sync()});setInterval(sync,60000);
-box("<p>A carregar...</p>");start();intro();
+box("<p>A carregar...</p>");start();
 })();
