@@ -1,4 +1,4 @@
-const V="bgi-v15",FILES=["./","index.html","web.js","extra.js","team.js","notion.js","google.svg","config.js","supabase.js","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable.png","apple-touch-icon.png"];
+const V="bgi-v19",FILES=["./","index.html","web.js","extra.js","team.js","notion.js","google.svg","welcome.js","pro.js","clientes.js","config.js","supabase.js","manifest.webmanifest","icon-192.png","icon-512.png","icon-maskable.png","apple-touch-icon.png"];
 self.addEventListener("install",e=>{self.skipWaiting();e.waitUntil(caches.open(V).then(c=>c.addAll(FILES)))});
 self.addEventListener("activate",e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith("bgi-")&&x!==V).map(x=>caches.delete(x)))).then(()=>clients.claim())));
 // Rede primeiro, para as actualizações chegarem; sem internet usa a cópia guardada.

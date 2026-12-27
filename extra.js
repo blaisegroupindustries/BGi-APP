@@ -35,4 +35,4 @@ if(fail(await sb.storage.from("files").upload(path,file))||fail(await sb.from("f
 const br=add(g,`<h2>Briefing</h2><textarea rows="2" placeholder="O que faz a sua empresa?"></textarea><textarea rows="2" placeholder="Para quem vende?"></textarea><textarea rows="2" placeholder="O que espera deste projecto?"></textarea>${b("Enviar briefing")}`);
 br.querySelector("button").onclick=()=>{const a=[...br.querySelectorAll("textarea")].map(t=>t.value.trim());if(!a.join(""))return;say(`Briefing\nEmpresa: ${a[0]}\nPúblico: ${a[1]}\nObjectivo: ${a[2]}`)};
 if(+x.progress>=100){const r=add(g,`<h2>Avalie o nosso trabalho</h2><select>${[5,4,3,2,1].map(i=>`<option value="${i}">${i} de 5</option>`).join("")}</select><textarea rows="2" placeholder="Comentário"></textarea>${b("Enviar avaliação")}`);r.querySelector("button").onclick=()=>say(`Avaliação: ${r.querySelector("select").value} de 5. ${r.querySelector("textarea").value}`)}}
-return{home,client,project}})();
+return{home,client,project,proposals,expenses}})();
